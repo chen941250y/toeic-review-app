@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOEIC 複習應用程式 (20 題閱讀)</title>
+    <!-- 載入 Tailwind CSS 框架 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icon (e.g., speaker) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* 設定字體為 Inter，並確保整個頁面在視覺上保持良好 */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        /* 讓 App 容器置中並在移動端也能良好顯示 */
+        .app-container {
+            max-width: 95%;
+            margin: 0 auto;
+        }
+        @media (min-width: 768px) {
+            .app-container {
+                max-width: 600px;
+            }
+        }
+        .option-button {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            text-align: left;
+            border-left-width: 4px; /* 預設的左側邊框寬度 */
+        }
+        .option-button:hover:not(.disabled) {
+            background-color: #f3f4f6; /* hover 淺灰色 */
+            border-color: #a5b4fc; /* hover 淺藍色邊框 */
+        }
+        .correct {
+            background-color: #d1fae5 !important; /* 綠色背景 */
+            border-color: #10b981 !important; /* 綠色邊框 */
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2), 0 2px 4px -2px rgba(16, 185, 129, 0.2) !important;
+        }
+        .incorrect {
+            background-color: #fee2e2 !important; /* 紅色背景 */
+            border-color: #ef4444 !important; /* 紅色邊框 */
+            box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.2), 0 2px 4px -2px rgba(239, 68, 68, 0.2) !important;
+        }
+        .disabled {
+            pointer-events: none; /* 禁用點擊 */
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+
+    <!-- App 核心介面 -->
+    <div class="app-container bg-white p-6 md:p-8 rounded-xl shadow-2xl transition-all duration-300">
+        <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-2 text-center">
+            TOEIC 閱讀複習練習器 (20 題)
+        </h1>
+        <p class="text-sm text-gray-500 mb-6 text-center">
+            TOEIC Part 5 - 句子填空 (Incomplete Sentences)
+        </p>
+        
+        <!-- 問題顯示區塊 (背景改為白色) -->
+        <div id="questionContainer" class="mb-6 p-4 border border-gray-200 rounded-lg bg-white shadow-inner">
+            <p id="questionNumber" class="text-sm font-semibold text-indigo-600 mb-2">問題 1 / 20</p>
+            
+            <div class="flex items-start justify-between">
+                <p id="questionText" class="text-lg font-medium text-gray-800 flex-grow pr-4">
+                    [載入中...]
+                </p>
+                <!-- ✨ AI TTS 按鈕 -->
+                <button id="readAloudButton" class="flex-shrink-0 text-indigo-500 hover:text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 p-2 -mt-1 -mr-2 rounded-full hover:bg-indigo-50" aria-label="Read question aloud" disabled>
+                     <i class="fas fa-volume-up text-xl"></i>
+                </button>
+            </div>
+
+             <!-- TTS 狀態顯示 -->
+            <p id="ttsStatus" class="mt-2 text-xs text-indigo-500 hidden">[音訊載入中...]</p>
+        </div>
+
+        <!-- 選項區塊 -->
+        <div id="optionsContainer" class="space-y-3">
+            <!-- 選項按鈕會由 JavaScript 載入 -->
+        </div>
+
+        <!-- 回饋和解釋區塊 -->
+        <div id="feedbackDisplay" class="mt-6 hidden">
+            <h3 class="text-xl font-bold mb-2 text-gray-900">解釋 (Explanation)</h3>
+            <div id="explanationText" class="p-4 rounded-lg bg-yellow-100 text-yellow-800 border-l-4 border-yellow-600 shadow-sm">
+                <!-- 硬編碼解釋內容會在此處顯示 -->
+            </div>
+
+            <!-- ✨ AI 深度解析按鈕 -->
+            <button id="deepAnalysisButton"
+                    class="mt-4 w-full py-2 px-4 bg-indigo-500 text-white font-semibold rounded-lg shadow-md transition duration-150 ease-in-out hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                ✨ AI 深度解析 (文法與例句)
+            </button>
+            <p id="aiStatus" class="mt-2 text-sm text-center text-indigo-600 hidden">
+                [AI 正在努力分析中...]
+            </p>
+
+            <!-- AI 深度解析結果區塊 -->
+            <div id="aiExplanationDisplay" class="mt-4 p-4 rounded-lg bg-indigo-50 text-gray-700 border border-indigo-200 shadow-inner hidden">
+                <!-- AI 產生的深度解析會在此處顯示 -->
+            </div>
+        </div>
+
+        <!-- 控制按鈕區塊 -->
+        <div class="mt-6 flex justify-between items-center">
+             <button id="resetButton"
+                    class="py-2 px-4 text-sm bg-gray-300 text-gray-700 font-semibold rounded-lg transition duration-150 ease-in-out hover:bg-gray-400">
+                重新開始
+            </button>
+            <button id="nextButton" disabled
+                    class="py-2 px-6 bg-indigo-500 text-white font-semibold rounded-lg shadow-md transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-600">
+                下一題 &rarr;
+            </button>
+        </div>
+        
+        <p id="geminiNote" class="mt-6 text-xs text-gray-400 text-center">
+            * 應用程式已啟用 Gemini API 深度解析及 TTS 語音朗讀功能。
+        </p>
+    </div>
+
+    <script>
+        // --- Gemini API 配置與 TTS 輔助函數 ---
+        const API_KEY = ""; // Canvas environment will inject API key
+        const TEXT_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+        const SAMPLE_RATE = 16000; 
+        
+        // Helper: Base64 to ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // Helper: Write string to DataView
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // Helper: PCM to WAV conversion (for TTS output)
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1; // Mono
+            const bytesPerSample = 2; // 16-bit PCM
+
+            const buffer = new ArrayBuffer(44 + pcm16.length * bytesPerSample);
+            const view = new DataView(buffer);
+
+            /* RIFF identifier */
+            writeString(view, 0, 'RIFF');
+            /* file length */
+            view.setUint32(4, 36 + pcm16.length * bytesPerSample, true);
+            /* RIFF type */
+            writeString(view, 8, 'WAVE');
+            /* format chunk identifier */
+            writeString(view, 12, 'fmt ');
+            /* format chunk length */
+            view.setUint32(16, 16, true);
+            /* sample format (1 for PCM) */
+            view.setUint16(20, 1, true);
+            /* channel count */
+            view.setUint16(22, numChannels, true);
+            /* sample rate */
+            view.setUint32(24, sampleRate, true);
+            /* byte rate (sample rate * block align) */
+            view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+            /* block align (num channels * bytes per sample) */
+            view.setUint16(32, numChannels * bytesPerSample, true);
+            /* bits per sample */
+            view.setUint16(34, 16, true);
+            /* data chunk identifier */
+            writeString(view, 36, 'data');
+            /* data chunk length */
+            view.setUint32(40, pcm16.length * bytesPerSample, true);
+
+            // Write PCM data
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+        
+        /**
+         * 通用 API 請求函數 (帶有指數退避機制)
+         */
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    } else if (response.status === 429 && i < maxRetries - 1) {
+                        // 處理頻率限制 (429 Too Many Requests)
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    } else {
+                        const errorText = await response.text();
+                        throw new Error(`API 請求失敗: ${response.status} - ${errorText}`);
+                    }
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                }
+            }
+        }
+
+        /**
+         * 透過 Gemini TTS API 取得音訊
+         */
+        async function fetchTTSAudio(textToSpeak) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${API_KEY}`;
+            
+            // 設定 TTS payload，使用 'Kore' 語音
+            const payload = {
+                contents: [{
+                    parts: [{ text: textToSpeak }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            // 使用 'Kore' (Firm) 語音
+                            prebuiltVoiceConfig: { voiceName: "Kore" }
+                        }
+                    }
+                },
+                model: TTS_MODEL
+            };
+
+            const options = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            try {
+                const response = await fetchWithRetry(url, options);
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, SAMPLE_RATE);
+                    return URL.createObjectURL(wavBlob);
+                } else {
+                    console.error("TTS Response Error:", result);
+                    throw new Error("未能取得有效的音訊資料。");
+                }
+            } catch (error) {
+                console.error("TTS API 呼叫失敗:", error);
+                throw new Error("音訊產生服務暫時無法使用。");
+            }
+        }
+
+        /**
+         * 透過 Gemini Text API 取得深度解析
+         */
+        async function fetchDeepExplanation(questionText, correctAnswer, hardcodedExplanation) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${API_KEY}`;
+            
+            const userQuery = `請針對這個多益句子填空問題提供一個更深入的文法或詞彙解析。請專注於為何正確答案是最好的選擇，並提供一個與正確答案詞性/用法相似的額外例句。問題: "${questionText}"。正確答案: "${correctAnswer}"。現有簡短解釋: "${hardcodedExplanation}"。請用中文(繁體)回答，並以條列式呈現，不要超過 150 字。`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: "你是一位資深的多益(TOEIC)教學專家，請以清晰、簡潔、專業的方式提供深入的語言點分析。" }]
+                },
+            };
+
+            const options = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            try {
+                const response = await fetchWithRetry(url, options);
+                const result = await response.json();
+                
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    return text;
+                } else {
+                    console.error("Text Generation Error:", result);
+                    throw new Error("AI 解析服務未能產生內容。");
+                }
+            } catch (error) {
+                console.error("Text API 呼叫失敗:", error);
+                throw new Error("AI 解析服務暫時無法使用。");
+            }
+        }
+
+        // --- 問題資料庫與核心邏輯 (不變) ---
+        const questions = [
+            // 原始 5 題
+            { id: 1, text: "The new marketing strategy is expected to _______ our global market share by 15%.", options: ["increase", "increasing", "increased", "increaseable"], answer: "increase", explanation: "本句需在 'to' 之後接上動詞原形 (to-infinitive)。正確選項為 'increase'，意為增加。此處句意為：新的行銷策略預計將會把我們的全球市佔率增加 15%。" },
+            { id: 2, text: "Ms. Chen's request for a travel expense reimbursement was approved _______ review by the accounting department.", options: ["during", "after", "while", "since"], answer: "after", explanation: "介系詞 'after' (在...之後) 正確地指出核准發生在會計部門審查之後。'while' (當...時) 通常需接子句或描述同時發生的動作。" },
+            { id: 3, text: "Please make sure that the door to the laboratory is kept _______ at all times.", options: ["lock", "locking", "locked", "locks"], answer: "locked", explanation: "此句型 (keep sth + 過去分詞) 表示『保持某物處於被動狀態』。'door' (門) 是被動詞 'lock' (鎖上) 作用的，故需使用過去分詞 'locked' (被鎖上的)。" },
+            { id: 4, text: "The training session will focus on the most _______ techniques for improving team communication.", options: ["effectiveness", "effective", "effectively", "effect"], answer: "effective", explanation: "此處需要一個形容詞來修飾名詞 'techniques' (技術)。'effective' 是形容詞 (有效的)，正確句意為：本次培訓將專注於改善團隊溝通最有效的方法。" },
+            { id: 5, text: "All new employees must submit the required documentation _______ the end of the first week of work.", options: ["by", "at", "until", "upon"], answer: "by", explanation: "介系詞 'by' (在...之前) 表示一個期限或截止時間，即：在第一週工作結束前。'until' (直到) 表示持續性。" },
+            
+            // 新增 15 題
+            { id: 6, text: "The CEO expressed his concern about the company's financial results shortly _______ the quarterly report was released.", options: ["after", "before", "while", "during"], answer: "after", explanation: "本句需使用連接詞 'after' 與 'shortly' 連用表示在...後不久。句意為：季度報告發布後不久，執行長就對公司的財務結果表達了擔憂。" },
+            { id: 7, text: "All personnel must wear safety goggles when operating _______ machinery.", options: ["heavy", "heaviness", "heavily", "heavier"], answer: "heavy", explanation: "此處需要一個形容詞來修飾名詞 'machinery' (機器)。'heavy' (重型的) 是形容詞，構成複合名詞 'heavy machinery' (重型機械)。" },
+            { id: 8, text: "Customers who wish to return merchandise must do so _______ 30 days of purchase.", options: ["within", "amongst", "during", "between"], answer: "within", explanation: "介系詞 'within' (在...之內) 用來表示時間或空間上的限制。此處指在購買後 30 天的期限內。" },
+            { id: 9, text: "The newly opened branch office is conveniently located to offer better service to our most _______ clients.", options: ["valued", "valuation", "value", "valuable"], answer: "valued", explanation: "'valued' (備受重視的；重要的) 作為形容詞修飾 'clients'，是商業書信中指『重要客戶』的常用詞。" },
+            { id: 10, text: "We appreciate your patience as we work to _______ the recent service disruptions.", options: ["resolve", "resolving", "resolution", "resolved"], answer: "resolve", explanation: "'to' 之後需要接動詞原形 (to-infinitive)。'resolve' 意為解決。句意為：感謝您的耐心，我們正在努力解決近期的服務中斷。" },
+            { id: 11, text: "The document contains highly confidential information and should be handled with the utmost ______.", options: ["discretion", "discreet", "discretely", "discrete"], answer: "discretion", explanation: "介系詞 'with' 後面通常接名詞，此處需要名詞 'discretion' (謹慎；判斷力)。" },
+            { id: 12, text: "The construction project fell behind schedule _______ of unforeseen weather conditions.", options: ["because", "due", "reason", "resulting"], answer: "due", explanation: "'due to' (由於) 是一個複合介系詞，後接名詞片語 (unforeseen weather conditions)。'because' 後接子句。" },
+            { id: 13, text: "Please complete the registration form in black ink and return it to the human resources department _______ possible.", options: ["soonest", "as soon as", "so soon as", "shortly"], answer: "as soon as", explanation: "'as soon as possible' (盡快) 是固定的表達方式，此處省略了 possible。" },
+            { id: 14, text: "The workshop was originally planned for Tuesday but was subsequently _______ until Friday.", options: ["reschedule", "rescheduled", "scheduling", "schedule"], answer: "rescheduled", explanation: "助動詞 'was' 後面，動詞需要使用過去分詞 (V.p.p) 形成被動語態 (was rescheduled)。" },
+            { id: 15, text: "The marketing team is brainstorming new strategies that will appeal _______ a broader demographic.", options: ["to", "for", "with", "on"], answer: "to", explanation: "動詞 'appeal' (吸引) 搭配介系詞 'to'，形成『appeal to sth/sb』的固定用法。" },
+            { id: 16, text: "Before the merger, the two companies operated quite _______ of each other.", options: ["independent", "independently", "independence", "dependently"], answer: "independently", explanation: "此處需要一個副詞 'independently' (獨立地) 來修飾動詞 'operated' (運作)。" },
+            { id: 17, text: "Employees are _______ encouraged to participate in the voluntary training program.", options: ["strong", "strength", "strongly", "stronger"], answer: "strongly", explanation: "此處需要一個副詞 'strongly' (強烈地) 來修飾動詞 'encouraged' (被鼓勵)。" },
+            { id: 18, text: "The warranty does not cover damage _______ from improper use of the device.", options: ["results", "resulting", "resulted", "result"], answer: "resulting", explanation: "'resulting from' (由...引起) 是分詞片語，修飾 'damage'，表示『從不當使用設備中產生的損壞』。" },
+            { id: 19, text: "The newly installed software is fully _______ with all current operating systems.", options: ["compatible", "compatibility", "compatibly", "compare"], answer: "compatible", explanation: "'compatible' (相容的) 是形容詞，常與介系詞 'with' 連用，形成『be compatible with』的固定表達。" },
+            { id: 20, text: "The factory's production capacity has dramatically improved _______ the implementation of the new automated system.", options: ["since", "while", "as", "yet"], answer: "since", explanation: "此處 'since' 作為連接詞，表示『自從...以來』，後接子句，說明產能提升的起始時間點。" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let answered = false;
+        
+        // 取得 DOM 元素
+        const questionNumberEl = document.getElementById('questionNumber');
+        const questionTextEl = document.getElementById('questionText');
+        const optionsContainerEl = document.getElementById('optionsContainer');
+        const feedbackDisplayEl = document.getElementById('feedbackDisplay');
+        const explanationTextEl = document.getElementById('explanationText');
+        const nextButtonEl = document.getElementById('nextButton');
+        const appContainerEl = document.querySelector('.app-container');
+        const resetButtonEl = document.getElementById('resetButton');
+        const readAloudButtonEl = document.getElementById('readAloudButton');
+        const ttsStatusEl = document.getElementById('ttsStatus');
+        const deepAnalysisButtonEl = document.getElementById('deepAnalysisButton');
+        const aiStatusEl = document.getElementById('aiStatus');
+        const aiExplanationDisplayEl = document.getElementById('aiExplanationDisplay');
+        
+        let audioPlayer = null; // 用於播放 TTS 音訊
+
+        /**
+         * 載入並顯示當前問題
+         */
+        function loadQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                // 顯示測驗結束訊息
+                questionTextEl.textContent = '恭喜！您已完成所有 20 題練習。';
+                questionNumberEl.textContent = '測驗結束';
+                optionsContainerEl.innerHTML = '<p class="text-center text-gray-500 p-6">點擊「重新開始」按鈕以再次練習。</p>';
+                feedbackDisplayEl.classList.add('hidden');
+                nextButtonEl.classList.add('hidden');
+                resetButtonEl.classList.remove('hidden');
+                readAloudButtonEl.disabled = true;
+                return;
+            }
+
+            const currentQ = questions[currentQuestionIndex];
+            answered = false;
+            
+            // 重設 AI 相關元素
+            aiExplanationDisplayEl.classList.add('hidden');
+            aiExplanationDisplayEl.innerHTML = '';
+            deepAnalysisButtonEl.disabled = false;
+            deepAnalysisButtonEl.textContent = '✨ AI 深度解析 (文法與例句)';
+            
+            // 更新 UI 狀態
+            questionNumberEl.textContent = `問題 ${currentQuestionIndex + 1} / ${questions.length}`;
+            questionTextEl.textContent = currentQ.text;
+            optionsContainerEl.innerHTML = '';
+            feedbackDisplayEl.classList.add('hidden');
+            nextButtonEl.disabled = true;
+            nextButtonEl.textContent = '下一題 →';
+            nextButtonEl.classList.remove('hidden');
+            nextButtonEl.classList.remove('bg-indigo-600', 'hover:bg-indigo-700'); 
+            nextButtonEl.classList.add('bg-indigo-500', 'hover:bg-indigo-600'); 
+            resetButtonEl.classList.add('hidden'); 
+            readAloudButtonEl.disabled = false;
+            
+            // 建立選項按鈕
+            currentQ.options.forEach((option, index) => {
+                const optionEl = document.createElement('button');
+                optionEl.textContent = `${String.fromCharCode(65 + index)}. ${option}`; // A. B. C. D.
+                optionEl.classList.add(
+                    'option-button', 'w-full', 'py-3', 'px-4', 'bg-white', 'text-gray-800', 
+                    'rounded-lg', 'shadow-sm', 'border', 'border-gray-200', 'border-l-indigo-400',
+                    'hover:shadow-md'
+                );
+                optionEl.dataset.option = option;
+                optionEl.addEventListener('click', () => checkAnswer(optionEl, option, currentQ.answer, currentQ.explanation, currentQ.text));
+                optionsContainerEl.appendChild(optionEl);
+            });
+        }
+
+        /**
+         * 檢查使用者選擇的答案
+         */
+        function checkAnswer(selectedEl, selectedOption, correctAnswer, explanation) {
+            if (answered) return; // 避免重複作答
+            answered = true;
+
+            const allOptions = optionsContainerEl.querySelectorAll('.option-button');
+            
+            // 標記所有選項為禁用，並根據對錯上色
+            allOptions.forEach(el => {
+                el.classList.add('disabled');
+                const optionText = el.dataset.option;
+                if (optionText === correctAnswer) {
+                    // 正確答案標記為綠色
+                    el.classList.add('correct', 'font-bold');
+                } else if (el === selectedEl) {
+                    // 錯誤的選擇標記為紅色
+                    el.classList.add('incorrect', 'font-bold');
+                }
+            });
+
+            // 顯示回饋和解釋
+            explanationTextEl.innerHTML = `
+                <p class="font-bold mb-1 ${selectedOption === correctAnswer ? 'text-green-700' : 'text-red-700'}">
+                    ${selectedOption === correctAnswer ? '✔ 答案正確！' : '✘ 答案錯誤。正確答案是: ' + correctAnswer}
+                </p>
+                <p class="mt-2 text-gray-700">${explanation}</p>
+            `;
+            feedbackDisplayEl.classList.remove('hidden');
+
+            // 啟用下一題按鈕
+            nextButtonEl.disabled = false;
+            nextButtonEl.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            nextButtonEl.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+
+            if (currentQuestionIndex < questions.length - 1) {
+                nextButtonEl.textContent = '下一題 →';
+            } else {
+                 nextButtonEl.textContent = '完成測驗';
+            }
+        }
+
+        // --- 事件監聽器 ---
+
+        // 監聽「下一題」按鈕
+        nextButtonEl.addEventListener('click', () => {
+            currentQuestionIndex++;
+            loadQuestion();
+            // 平滑滾動到 App 頂部
+            appContainerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        // 監聽「重新開始」按鈕
+        resetButtonEl.addEventListener('click', () => {
+            currentQuestionIndex = 0;
+            nextButtonEl.classList.remove('hidden');
+            loadQuestion();
+        });
+
+        // 監聽「語音朗讀」按鈕
+        readAloudButtonEl.addEventListener('click', async () => {
+            const currentQ = questions[currentQuestionIndex];
+            if (!currentQ || readAloudButtonEl.disabled) return;
+
+            readAloudButtonEl.disabled = true;
+            ttsStatusEl.textContent = '[音訊載入中...]';
+            ttsStatusEl.classList.remove('hidden');
+
+            try {
+                const audioUrl = await fetchTTSAudio(currentQ.text);
+                
+                if (audioPlayer) {
+                    audioPlayer.pause();
+                    URL.revokeObjectURL(audioPlayer.src);
+                }
+                
+                audioPlayer = new Audio(audioUrl);
+                audioPlayer.onended = () => {
+                    readAloudButtonEl.disabled = false;
+                    ttsStatusEl.classList.add('hidden');
+                };
+                audioPlayer.onerror = (e) => {
+                    console.error("Audio playback error:", e);
+                    ttsStatusEl.textContent = '[播放錯誤: 無法播放音訊]';
+                    readAloudButtonEl.disabled = false;
+                };
+                audioPlayer.play();
+                ttsStatusEl.textContent = '[正在播放音訊...]';
+
+            } catch (error) {
+                console.error(error);
+                ttsStatusEl.textContent = `[TTS 錯誤: ${error.message}]`;
+                readAloudButtonEl.disabled = false;
+            }
+        });
+
+        // 監聽「AI 深度解析」按鈕
+        deepAnalysisButtonEl.addEventListener('click', async () => {
+            const currentQ = questions[currentQuestionIndex];
+            if (!currentQ || deepAnalysisButtonEl.disabled) return;
+
+            deepAnalysisButtonEl.disabled = true;
+            aiStatusEl.textContent = '[AI 正在努力分析中...]';
+            aiStatusEl.classList.remove('hidden');
+            aiExplanationDisplayEl.classList.add('hidden');
+            aiExplanationDisplayEl.innerHTML = '';
+            
+            try {
+                const analysisText = await fetchDeepExplanation(
+                    currentQ.text,
+                    currentQ.answer,
+                    currentQ.explanation
+                );
+
+                // 將條列式內容轉換為 HTML 格式
+                const formattedText = analysisText.split('\n').map(line => {
+                    if (line.trim().startsWith('* ') || line.trim().startsWith('- ')) {
+                        return `<li class="ml-4 list-disc">${line.trim().substring(2).trim()}</li>`;
+                    } else if (line.trim().length > 0) {
+                        return `<p class="mb-2">${line.trim()}</p>`;
+                    }
+                    return '';
+                }).join('');
+
+                aiExplanationDisplayEl.innerHTML = `<h4 class="font-bold text-indigo-800 mb-2">深度解析結果:</h4><ul class="space-y-1">${formattedText}</ul>`;
+                aiExplanationDisplayEl.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                aiExplanationDisplayEl.innerHTML = `<p class="text-red-600">AI 服務錯誤: ${error.message}</p>`;
+                aiExplanationDisplayEl.classList.remove('hidden');
+            } finally {
+                aiStatusEl.classList.add('hidden');
+                deepAnalysisButtonEl.disabled = false;
+                deepAnalysisButtonEl.textContent = '✨ 再次進行深度解析';
+            }
+        });
+
+        // 頁面載入時載入第一個問題
+        window.onload = function() {
+            // 確保介面始終為淺色模式
+            document.documentElement.classList.remove('dark');
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
